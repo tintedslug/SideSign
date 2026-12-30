@@ -32,9 +32,10 @@ jobs:
         run: |
           apt-get update
           apt-get install -y curl libcurl4-openssl-dev libssl-dev libxml2-dev zlib1g-dev pkg-config
-          curl -fsSL https://github.com/mahee96/unicorn/releases/latest/download/unicorn-linux-x86_64.tar.gz -o /tmp/unicorn.tar.gz
+          curl -fsSL https://github.com/mahee96/unicorn/releases/download/2.1.4-xcf-a53ddc9/unicorn-linux-x86_64.tar.gz -o /tmp/unicorn.tar.gz
+          echo "083fdd418c37baf0aca59fe84a4a0ae1fbdf91bd603021ada5b9804c3aede94f  /tmp/unicorn.tar.gz" | sha256sum -c -
           mkdir -p /tmp/unicorn /usr/local/include/unicorn
           tar -xzf /tmp/unicorn.tar.gz -C /tmp/unicorn
           cp -r /tmp/unicorn/include/unicorn/* /usr/local/include/unicorn/
-          cp /tmp/unicorn/lib/libunicorn.a /usr/local/lib/
+          cp /tmp/unicorn/lib/libunicorn.a /usr/lib/
       - run: swift test
