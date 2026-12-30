@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  macos:
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -17,4 +17,24 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+      - run: swift test
+
+  linux:
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y curl libcurl4-openssl-dev libssl-dev libxml2-dev zlib1g-dev pkg-config
+          curl -fsSL https://github.com/mahee96/unicorn/releases/latest/download/unicorn-linux-x86_64.tar.gz -o /tmp/unicorn.tar.gz
+          mkdir -p /tmp/unicorn /usr/local/include/unicorn
+          tar -xzf /tmp/unicorn.tar.gz -C /tmp/unicorn
+          cp -r /tmp/unicorn/include/unicorn/* /usr/local/include/unicorn/
+          cp /tmp/unicorn/lib/libunicorn.a /usr/local/lib/
       - run: swift test
