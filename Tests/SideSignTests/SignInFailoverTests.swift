@@ -87,6 +87,26 @@ struct SignInFailoverTests {
         #expect(r.attempts.map(\.client) == [mac, mac])
     }
 
+    @Test func handSetClientGoesFirstButNotAlone() async {
+        let old = SignInClient(clientInfo: "<MacBookPro13,3> <Mac OS X;10.12.6;16G29> <y>", userAgent: "akd/1.0")
+        #expect(SignInFailover.clients(for: mac, preferring: old) == [old, .currentMac, mac])
+        #expect(SignInFailover.clients(for: mac, preferring: mac) == [mac, .currentMac])
+        #expect(SignInFailover.clients(for: mac, preferring: nil) == [.currentMac, mac])
+    }
+
+    @Test func otherAppleRefusalsAreLimited() async {
+        let d = URL(string: "https://d.example")!
+        let r = await run([a, b, c, d]) { _ in self.apple(-80046) }
+        #expect(r.attempts.map(\.server) == [a, a, b, b, c, c])
+        #expect(r.error != nil)
+    }
+
+    @Test func serverFailuresDoNotUseUpTheLimit() async {
+        let d = URL(string: "https://d.example")!
+        let r = await run([a, b, c, d]) { _ in URLError(.timedOut) }
+        #expect(r.attempts.count == 8)
+    }
+
     @Test func setUpSerialIsDroppedAfterTwoRefusals() async {
         let r = await run([a]) { _ in self.apple(-29004) }
         #expect(r.attempts.map(\.sendsSetUpSerial) == [true, true, false, false, false, false])

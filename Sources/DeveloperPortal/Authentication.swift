@@ -361,6 +361,9 @@ public extension DeveloperPortal {
         guard let responseDictionary = parsePlistOrJSON(data) else {
             let rawStr = String(data: data, encoding: .utf8) ?? data.hexEncodedString()
             debugLog("[SideSign] Auth endpoint returned invalid response format: \(rawStr)")
+            if statusCode >= HTTPStatusCodes.internalServerError {
+                throw ServerError.underlyingError(code: statusCode, message: HTTPStatusCodes.localizedDescription(for: statusCode))
+            }
             throw ServerError.invalidResponseFormat(rawPayload: rawStr)
         }
 
@@ -586,7 +589,7 @@ public extension DeveloperPortal {
         case voice(phoneID: String)
     }
 
-    private enum TwoFactorAuthValidationResult {
+    internal enum TwoFactorAuthValidationResult {
         case success
         case retry(message: String)
     }
@@ -848,7 +851,7 @@ public extension DeveloperPortal {
         return try parseTwoFactorAuthVerifyResponse(data: verifyData, statusCode: verifyStatusCode, requirePeToken: true, httpResponse: verifyHttpResponse)
     }
 
-    private func parseTwoFactorAuthVerifyResponse(data: Data,
+    internal func parseTwoFactorAuthVerifyResponse(data: Data,
                                                   statusCode: Int,
                                                   requirePeToken: Bool,
                                                   httpResponse: HTTPURLResponse?) throws -> TwoFactorAuthValidationResult
@@ -884,6 +887,11 @@ public extension DeveloperPortal {
             let message = xmluiMessage ?? errorMsg ?? xmluiTitle ?? "Verification failed"
             debugLog("[SideSign] 2FA verification fatal alert from Apple (HTTP \(statusCode)): \(message)")
             throw DeveloperPortalError.invalid2FAResponse(cause: message)
+        }
+
+        // A server failure gives us no evidence that the verification code was incorrect.
+        if (500...599).contains(statusCode) {
+            throw DeveloperPortalError.invalid2FAResponse(cause: HTTPStatusCodes.localizedDescription(for: statusCode))
         }
 
         guard statusCode == HTTPStatusCodes.ok else {

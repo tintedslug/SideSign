@@ -121,8 +121,11 @@ public struct SignInAttempt: Sendable, Equatable {
 }
 
 public enum SignInFailover {
-    /// New identities offered on each of at most two servers.
-    public static let identitiesPerServer = 20
+    /// New identities offered on each of at most two servers. Every refused one still names the Apple ID,
+    /// and Sidelight only measured 14 refusals in a row (docs/apple-changes.md) without a locked account.
+    public static let identitiesPerServer = 5
+    /// Other refusals by Apple before sign-in gives up. Some come after the password, which can lock an account.
+    static let otherRefusalLimit = 6
 
     /// Serial number sent while a new identity is set up. Measured by Sidelight (docs/apple-changes.md) on
     /// 26 December 2026: Apple took 43 of 43 identities set up with it and 0 of 26 without (-29004).
@@ -148,6 +151,7 @@ public enum SignInFailover {
         var number = 0
         var mismatches = 0
         var refusedWithSerial = 0
+        var otherRefusals = 0
 
         var ordered = servers
         if let saved, let index = ordered.firstIndex(of: saved.server) {
@@ -200,6 +204,11 @@ public enum SignInFailover {
                         let failure = SignInFailure.classify(error)
                         debugLog("[SignInFailover] Attempt \(number) failed (\(failure)): \(error.localizedDescription)")
 
+                        if failure != .identityMismatch, error is ServerError {
+                            otherRefusals += 1
+                            if otherRefusals >= otherRefusalLimit { throw error }
+                        }
+
                         switch failure {
                         case .stop:
                             throw error
@@ -235,6 +244,13 @@ public enum SignInFailover {
         case .invalidResponse:          return true
         default:                        return false
         }
+    }
+
+    /// A client set by hand goes first, not alone: overrides saved as a workaround can name a Mac Apple now refuses.
+    public static func clients(for advertised: SignInClient, preferring custom: SignInClient?) -> [SignInClient] {
+        let defaults = defaultClients(advertised)
+        guard let custom else { return defaults }
+        return [custom] + defaults.filter { $0 != custom }
     }
 
     /// A current Mac first, then exactly what the server advertises.
